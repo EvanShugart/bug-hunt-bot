@@ -1,8 +1,8 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, Events, GatewayIntentBits,
-  LabelBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle,
+  LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle,
 } from "discord.js";
-import { getDailyPuzzle, getLeaderboard, hasPlayed, resetAttempts, saveAttempt } from "./daily.js";
+import { getDailyPuzzle, getLeaderboard, hasPlayed, resetAttempts, resetLeaderboard, saveAttempt } from "./daily.js";
 import { gradeAnswer } from "./gradeAnswer.js";
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -36,7 +36,8 @@ client.once(Events.ClientReady, async () => {
       { name: "ping", description: "Check if the bot is awake" },
       { name: "bug", description: "Get today's bug to solve" },
       { name: "leaderboard", description: "See who has solved the most bugs" },
-      { name: "reset", description: "DEBUG: clear today's attempts" }, // DEBUG: delete later
+      { name: "reset", description: "Clear today's attempts", defaultMemberPermissions: "0" },
+      { name: "resetleaderboard", description: "Clear this server's scores", defaultMemberPermissions: "0" },
     ],
     process.env.GUILD_ID
   );
@@ -66,7 +67,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const result = await gradeAnswer(puzzle, answer);
       await saveAttempt(interaction.guildId, interaction.user.id, result.correct);
 
-      const title = result.correct ? "✅ Correct!" : "❌ Not quite.";
+      const title = result.correct ? "Correct!" : "Not quite.";
       await interaction.editReply(
         `${title} ${result.feedback}\n\n**The bug:** ${puzzle.explanation}`
       );
@@ -83,15 +84,24 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await interaction.reply("Pong!");
   }
 
-  // DEBUG: delete later
-  if (interaction.commandName === "reset") {
-    if (interaction.user.id !== interaction.guild.ownerId) {
-      await interaction.reply({ content: "Only the server owner can do that.", flags: MessageFlags.Ephemeral });
+     if (interaction.commandName === "reset") {
+    if (interaction.user.id !== process.env.OWNER_ID) {
+      await interaction.reply({ content: "Only the bot's owner can do that.", flags: MessageFlags.Ephemeral });
       return;
     }
 
     await resetAttempts();
     await interaction.reply({ content: "Attempts cleared. You can play again!", flags: MessageFlags.Ephemeral });
+  }
+
+  if (interaction.commandName === "resetleaderboard") {
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+      await interaction.reply({ content: "Only server admins can do that.", flags: MessageFlags.Ephemeral });
+      return;
+    }
+
+    await resetLeaderboard(interaction.guildId);
+    await interaction.reply({ content: "Leaderboard cleared.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.commandName === "bug") {
@@ -119,7 +129,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     await interaction.reply({
       content: lines.length ? `🏆 **Leaderboard**\n${lines.join("\n")}` : "Nobody has solved one yet!",
-      allowedMentions: { parse: [] }, // show names without pinging anyone
+      allowedMentions: { parse: [] }, 
     });
   }
 });

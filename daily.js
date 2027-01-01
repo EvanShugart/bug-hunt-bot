@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { generatePuzzle } from "./generatePuzzle.js";
+import { checkPuzzle } from "./checkPuzzle.js";
 
 const FILE = "data.json";
 const topics = ["loops", "arrays", "functions", "objects"];
@@ -21,24 +22,30 @@ export async function saveData(data) {
   await writeFile(FILE, JSON.stringify(data, null, 2));
 }
 
+async function makeGoodPuzzle() {
+  for (let tries = 1; tries <= 5; tries++) {
+    const topic = topics[Math.floor(Math.random() * topics.length)];
+    const puzzle = await generatePuzzle(topic);
+
+    if (await checkPuzzle(puzzle)) {
+      return puzzle;
+    }
+    console.log("Bad puzzle, trying again...");
+  }
+  throw new Error("Couldn't make a good puzzle");
+}
+
 export async function getDailyPuzzle() {
   const data = await loadData();
 
- if (data.date === today()) {
+  // Already made one today, so use it
+  if (data.date === today()) {
     return data.puzzle;
- }
+  }
 
-  // 2. Pick a random topic from the array
-const index = Math.floor(Math.random() * topics.length);
-const topic = topics[index];
-
-  // 3. Generate a new puzzle about that topic
-  const puzzle = await generatePuzzle(topic);
-
-  // 4. Save an object with date, puzzle, and an empty attempts
-await saveData({ date: today(), puzzle, attempts: {}, scores: data.scores ?? {} });
-
-// 5. Return the new puzzle
+  // New day: make a puzzle, clear the attempts, keep the scores
+  const puzzle = await makeGoodPuzzle();
+  await saveData({ date: today(), puzzle, attempts: {}, scores: data.scores ?? {} });
   return puzzle;
 }
 
@@ -73,5 +80,13 @@ export async function getLeaderboard(guildId) {
 export async function resetAttempts() {
   const data = await loadData();
   data.attempts = {};
+  await saveData(data);
+}
+
+// DEBUG: delete later
+export async function resetLeaderboard(guildId) {
+  const data = await loadData();
+  data.scores ??= {};
+  data.scores[guildId] = {};
   await saveData(data);
 }
