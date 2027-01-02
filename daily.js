@@ -3,7 +3,28 @@ import { generatePuzzle } from "./generatePuzzle.js";
 import { checkPuzzle } from "./checkPuzzle.js";
 
 const FILE = "data.json";
-const topics = ["loops", "arrays", "functions", "objects"];
+const topics = [
+  "a loop that runs one time too many or too few",
+  "a missing return",
+  "adding a number to a string",
+  "sorting numbers",
+  "two variables pointing to the same array",
+  "two variables pointing to the same object",
+  "= used instead of === in an if",
+  "&& and || mixed up",
+  "the wrong array index",
+  "a misspelled object property",
+  "map and forEach mixed up",
+  "a filter condition that is backwards",
+  "reduce with the wrong starting value",
+  "a variable reset inside a loop",
+  "returning too early from a loop",
+  "slice and splice mixed up",
+  "a string method whose result isn't saved",
+  "the order of if/else conditions",
+  "order of operations in math",
+  "a switch missing a break",
+];
 
 export function today() {
   // Gives "2026-12-29", and changes at midnight Texas time
@@ -22,13 +43,16 @@ export async function saveData(data) {
   await writeFile(FILE, JSON.stringify(data, null, 2));
 }
 
-async function makeGoodPuzzle() {
+async function makeGoodPuzzle(recent) {
+  // Only keep topics that weren't used recently
+  const unused = topics.filter((t) => !recent.some((p) => p.topic === t));
+
   for (let tries = 1; tries <= 5; tries++) {
-    const topic = topics[Math.floor(Math.random() * topics.length)];
-    const puzzle = await generatePuzzle(topic);
+    const topic = unused[Math.floor(Math.random() * unused.length)];
+    const puzzle = await generatePuzzle(topic, recent);
 
     if (await checkPuzzle(puzzle)) {
-      return puzzle;
+      return { ...puzzle, topic };
     }
     console.log("Bad puzzle, trying again...");
   }
@@ -44,8 +68,15 @@ export async function getDailyPuzzle() {
   }
 
   // New day: make a puzzle, clear the attempts, keep the scores
-  const puzzle = await makeGoodPuzzle();
-  await saveData({ date: today(), puzzle, attempts: {}, scores: data.scores ?? {} });
+  const recent = data.recent ?? [];
+  const puzzle = await makeGoodPuzzle(recent);
+  await saveData({
+    date: today(),
+    puzzle,
+    attempts: {},
+    scores: data.scores ?? {},
+    recent: [...recent, { topic: puzzle.topic, goal: puzzle.goal }].slice(-14),
+  });
   return puzzle;
 }
 

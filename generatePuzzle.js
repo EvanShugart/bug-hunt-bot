@@ -16,7 +16,7 @@ const schema = {
   required: ["goal", "code", "fixedCode", "expected", "actual", "explanation"],
 };
 
-export async function generatePuzzle(topic) {
+export async function generatePuzzle(topic, recent = []) { 
   const result = await ai.interactions.create(
     {
       model: "gemini-3.5-flash-lite",
@@ -25,7 +25,10 @@ Use 3 to 10 lines of code that prints its result with console.log.
 The code must contain exactly one real bug, so what it prints is different from what it should print.
 The code must run without crashing and print exactly one line: a number, a string, true, false, undefined or NaN.
 Write expected and actual exactly as console.log prints them.
-Don't hint at the bug in the goal or in code comments.`,
+Don't hint at the bug in the goal or in code comments.
+Put each statement on its own line, with normal indentation.
+Make it clearly different from these recent puzzles:
+${recent.map((p) => `- ${p.goal}`).join("\n") || "(none yet)"}`,
       response_format: { type: "text", mime_type: "application/json", schema },
     },
     { maxRetries: 0, timeout: 30000 }
